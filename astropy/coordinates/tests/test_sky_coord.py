@@ -1150,6 +1150,42 @@ def test_directional_offset_by():
     assert 59.9 < sc2.dec.degree < 60.0
 
 
+def test_offset_by_broadcasting():
+    """Regression test for #21078: outlat must broadcast with lon."""
+    from astropy.coordinates import Angle, offset_by
+
+    lon, lat = offset_by([0, 10] * u.deg, 0 * u.deg, 0 * u.deg, 15 * u.deg)
+    assert lon.shape == (2,)
+    assert lat.shape == (2,)
+    assert isinstance(lat, Angle)
+    assert lat.unit == u.deg
+    assert lat.flags.writeable
+    assert allclose(lon, [0, 10] * u.deg)
+    assert allclose(lat, [15, 15] * u.deg)
+
+    # 2D broadcast between lon and lat
+    lon2d, lat2d = offset_by(
+        [[0], [10]] * u.deg, [0, 20, 40] * u.deg, 0 * u.deg, 5 * u.deg
+    )
+    assert lon2d.shape == (2, 3)
+    assert lat2d.shape == (2, 3)
+    assert allclose(lat2d, [[5, 25, 45], [5, 25, 45]] * u.deg)
+
+    # Plain Python lists/floats in radians and empty arrays
+    lon_rad, lat_rad = offset_by([0.0, 0.5], 0.0, 0.0, 0.1)
+    assert lon_rad.shape == (2,)
+    assert lat_rad.shape == (2,)
+
+    lon_empty, lat_empty = offset_by([] * u.deg, 0 * u.deg, 0 * u.deg, 15 * u.deg)
+    assert lon_empty.shape == (0,)
+    assert lat_empty.shape == (0,)
+
+    # Scalar inputs stay scalar
+    lon_s, lat_s = offset_by(0 * u.deg, 0 * u.deg, 0 * u.deg, 15 * u.deg)
+    assert lon_s.shape == ()
+    assert lat_s.shape == ()
+
+
 def test_table_to_coord():
     """
     Checks "end-to-end" use of `Table` with `SkyCoord` - the `Quantity`
