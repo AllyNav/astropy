@@ -1150,6 +1150,36 @@ def test_directional_offset_by():
     assert 59.9 < sc2.dec.degree < 60.0
 
 
+@pytest.mark.parametrize("pole_lat", [90 * u.deg, -90 * u.deg])
+@pytest.mark.parametrize("posang", [0 * u.deg, 45 * u.deg, 135 * u.deg, 270 * u.deg])
+@pytest.mark.parametrize(
+    "sep", [200 * u.deg, 270 * u.deg, 330 * u.deg, -90 * u.deg, 630 * u.deg]
+)
+def test_directional_offset_by_pole_opposite_meridian(pole_lat, posang, sep):
+    """Regression test for #21063: offsets with sin(sep) < 0 from a pole."""
+    start = SkyCoord(37 * u.deg, pole_lat)
+    actual = start.directional_offset_by(posang, sep)
+    # Moving by sep with sin(sep) < 0 equals moving in the opposite direction
+    # by (360 deg - sep mod 360 deg).
+    equiv_sep = (360 * u.deg - (sep % (360 * u.deg))) % (360 * u.deg)
+    expected = start.directional_offset_by(posang + 180 * u.deg, equiv_sep)
+    assert allclose(actual.ra, expected.ra, atol=1e-10 * u.deg)
+    assert allclose(actual.dec, expected.dec, atol=1e-10 * u.deg)
+
+    # Also verify continuity with a point infinitesimally off the pole
+    near_lat = pole_lat - np.sign(pole_lat.value) * 1e-5 * u.deg
+    near = SkyCoord(37 * u.deg, near_lat).directional_offset_by(posang, sep)
+    assert actual.separation(near) < 1e-4 * u.deg
+
+
+def test_directional_offset_by_pole_array_separations():
+    """Array separations at a pole with mixed sin(sep) signs must broadcast."""
+    start = SkyCoord(37 * u.deg, 90 * u.deg)
+    result = start.directional_offset_by(45 * u.deg, [90, 270] * u.deg)
+    assert allclose(result.ra, [172, 352] * u.deg, atol=1e-10 * u.deg)
+    assert allclose(result.dec, [0, 0] * u.deg, atol=1e-10 * u.deg)
+
+
 def test_table_to_coord():
     """
     Checks "end-to-end" use of `Table` with `SkyCoord` - the `Quantity`
