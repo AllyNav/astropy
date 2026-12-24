@@ -1,0 +1,3 @@
+Fixed swapped ``"alt"`` and ``"az"`` coordinate type mappings and added
+``"azi"`` (for ``pos.az.azi``) in ``WCSAxes`` so AltAz azimuth axes are
+treated as ``"longitude"`` and altitude axes as ``"latitude"``.
